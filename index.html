@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Lamp Login Form</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+
+  :root {
+    --cyan: #22d3ee;
+    --blue: #3b82f6;
+    --bg: #050a0e;
+    --card: rgba(15, 24, 40, 0.72);
+    --border: rgba(255, 255, 255, 0.07);
+    --text: #e8f1f8;
+    --muted: #6b7c8f;
+  }
+
+  body {
+    background-color: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    color: var(--text);
+  }
+
+  /* ---------- Light background effect ---------- */
+  .ambient {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 45% 55% at 28% 60%, rgba(34, 211, 238, 0.13), transparent 70%),
+      radial-gradient(ellipse 40% 50% at 75% 45%, rgba(59, 130, 246, 0.08), transparent 70%);
+    opacity: 1;
+    transition: opacity 0.6s ease;
+  }
+  body.lamp-off .ambient { opacity: 0; }
+
+  /* ---------- Floating particles ---------- */
+  .particle {
+    position: fixed;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+    opacity: 0.5;
+    pointer-events: none;
+    animation: float 7s ease-in-out infinite;
+    transition: opacity 0.6s ease;
+  }
+  body.lamp-off .particle { opacity: 0; }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) translateX(0); }
+    50% { transform: translateY(-22px) translateX(10px); }
+  }
+
+  /* ---------- Layout ---------- */
+  .main-wrapper {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1000px;
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 40px;
+  }
+
+  /* ---------- Lamp ---------- */
+  .lamp-section {
+    position: relative;
+    flex: 0 0 340px;
+    height: 560px;
+  }
+
+  .lamp-base {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 150px;
+    height: 14px;
+    border-radius: 50%;
+    background: linear-gradient(#18223a, #0b1224);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+  }
+
+  .lamp-pole {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 120px;
+    bottom: 8px;
+    width: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #0e1730, #1c2848 50%, #0e1730);
+  }
+
+  .lamp-head {
+    position: absolute;
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 170px;
+    height: 84px;
+    border-radius: 85px 85px 6px 6px / 84px 84px 6px 6px;
+    background: linear-gradient(180deg, #1b2646 0%, #101935 60%, #0a1128 100%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.05);
+    z-index: 3;
+  }
+
+  .bulb {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 30px;
+    height: 14px;
+    border-radius: 0 0 16px 16px;
+    background: #1a2a44;
+    transition: background 0.4s ease, box-shadow 0.4s ease;
+  }
+  body:not(.lamp-off) .bulb {
+    background: #7be9ff;
+    box-shadow: 0 0 14px 4px rgba(34, 211, 238, 0.9),
+                0 0 50px 14px rgba(34, 211, 238, 0.45);
+  }
+
+  /* Light cone */
+  .cone {
+    position: absolute;
+    top: 126px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    height: 400px;
+    clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%);
+    background: linear-gradient(to bottom,
+      rgba(34, 211, 238, 0.5) 0%,
+      rgba(34, 211, 238, 0.18) 55%,
+      rgba(34, 211, 238, 0.02) 100%);
+    filter: blur(1.5px);
+    opacity: 1;
+    transition: opacity 0.5s ease;
+    z-index: 1;
+    pointer-events: none;
+  }
+  body.lamp-off .cone { opacity: 0; }
+
+  /* Pull cord */
+  .cord {
+    position: absolute;
+    top: 118px;
+    left: calc(50% + 40px);
+    width: 28px;
+    margin-left: -14px;
+    height: 150px;
+    z-index: 4;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    background: none;
+    border: 0;
+    outline: none;
+  }
+  .cord:active { cursor: grabbing; }
+  .cord-line {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2px;
+    margin-left: -1px;
+    height: 100px;
+    background: linear-gradient(#5b6b88, #8fa3c4);
+    border-radius: 1px;
+  }
+  .cord-handle {
+    position: absolute;
+    left: 50%;
+    top: 100px;
+    width: 12px;
+    height: 24px;
+    margin-left: -6px;
+    border-radius: 7px;
+    background: linear-gradient(#67e8f9, #0ea5c6);
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+  }
+  body.lamp-off .cord-handle {
+    background: linear-gradient(#3a5a78, #22384f);
+    box-shadow: none;
+  }
+  .cord:focus-visible .cord-handle {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+
+  /* ---------- Login card ---------- */
+  .login-card {
+    flex: 0 0 380px;
+    padding: 40px 32px 32px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(34, 211, 238, 0.05);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition: opacity 0.6s ease, transform 0.6s ease, filter 0.6s ease;
+  }
+  body.lamp-off .login-card {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+    filter: blur(6px);
+    pointer-events: none;
+  }
+
+  .login-card h1 {
+    text-align: center;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  .login-card .subtitle {
+    text-align: center;
+    margin: 8px 0 28px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .field {
+    position: relative;
+    margin-bottom: 14px;
+  }
+  .field svg {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    fill: var(--muted);
+    transition: fill 0.25s ease;
+    pointer-events: none;
+  }
+  .field input {
+    width: 100%;
+    height: 48px;
+    padding: 0 16px 0 42px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  }
+  .field input::placeholder { color: #5d6e80; }
+  .field input:focus {
+    border-color: var(--cyan);
+    background: rgba(34, 211, 238, 0.05);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 18px rgba(34, 211, 238, 0.2);
+  }
+  .field input:focus ~ svg,
+  .field:focus-within svg { fill: var(--cyan); }
+  .field.error input { border-color: #f87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.15); }
+
+  .btn-primary {
+    width: 100%;
+    height: 48px;
+    margin-top: 10px;
+    border: 0;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #04222b;
+    cursor: pointer;
+    background: linear-gradient(90deg, #22d3ee, #3b82f6);
+    box-shadow: 0 8px 24px rgba(34, 211, 238, 0.3);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(34, 211, 238, 0.45);
+    filter: brightness(1.06);
+  }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.7; cursor: wait; }
+
+  .divider {
+    margin: 24px 0 16px;
+    text-align: center;
+    font-size: 10.5px;
+    letter-spacing: 1.5px;
+    color: #4b5a6b;
+    text-transform: uppercase;
+  }
+
+  .socials {
+    display: flex;
+    gap: 12px;
+  }
+  .btn-social {
+    flex: 1;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+  }
+  .btn-social:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(34, 211, 238, 0.35);
+    transform: translateY(-2px);
+  }
+  .btn-social svg { width: 15px; height: 15px; fill: currentColor; }
+
+  .hint {
+    text-align: center;
+    margin-top: 18px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .hint a { color: var(--cyan); text-decoration: none; }
+  .hint a:hover { text-decoration: underline; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translate(-50%, 30px);
+    padding: 12px 20px;
+    background: #0f1c2e;
+    border: 1px solid rgba(34, 211, 238, 0.4);
+    border-radius: 12px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    z-index: 10;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 820px) {
+    body { overflow-y: auto; align-items: flex-start; }
+    .main-wrapper {
+      flex-direction: column;
+      gap: 0;
+      padding: 8px 16px 40px;
+    }
+    .lamp-section {
+      flex: 0 0 auto;
+      width: 300px;
+      height: 340px;
+      transform-origin: top center;
+    }
+    .lamp-pole { top: 120px; }
+    .cone { height: 220px; width: 300px; }
+    .login-card {
+      flex: 0 0 auto;
+      width: 100%;
+      max-width: 380px;
+      margin-top: 8px;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+
+  <!-- floating particles -->
+  <span class="particle" style="top:18%; left:12%;"></span>
+  <span class="particle" style="top:72%; left:20%; animation-delay:-2s; width:4px; height:4px;"></span>
+  <span class="particle" style="top:38%; left:36%; animation-delay:-4s; width:3px; height:3px;"></span>
+  <span class="particle" style="top:80%; left:60%; animation-delay:-1s; width:4px; height:4px;"></span>
+
+  <div class="main-wrapper">
+
+    <!-- Lamp -->
+    <div class="lamp-section">
+      <div class="cone"></div>
+      <div class="lamp-pole"></div>
+      <div class="lamp-base"></div>
+
+      <div class="lamp-head" id="lampHead">
+        <div class="bulb"></div>
+      </div>
+
+      <button class="cord" id="cord" type="button" aria-label="Pull the cord to toggle the lamp" aria-pressed="true">
+        <span class="cord-line" id="cordLine"></span>
+        <span class="cord-handle" id="cordHandle"></span>
+      </button>
+    </div>
+
+    <!-- Login form -->
+    <div class="login-card" id="loginCard">
+      <h1>Welcome Back</h1>
+      <p class="subtitle">Sign in to continue to your dashboard</p>
+
+      <form id="loginForm" novalidate>
+        <div class="field" id="userField">
+          <input type="text" id="username" placeholder="Username or Email" autocomplete="username">
+          <svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/></svg>
+        </div>
+
+        <div class="field" id="passField">
+          <input type="password" id="password" placeholder="Password" autocomplete="current-password">
+          <svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9h-2zM9 7a3 3 0 0 1 6 0v2H9V7zm4 9.7V18h-2v-1.3a2 2 0 1 1 2 0z"/></svg>
+        </div>
+
+        <button type="submit" class="btn-primary" id="signInBtn">Sign In</button>
+      </form>
+
+      <div class="divider">or continue with</div>
+
+      <div class="socials">
+        <button type="button" class="btn-social" data-provider="Google">
+          <svg viewBox="0 0 24 24"><path d="M21.35 11.1H12v2.9h5.35c-.5 2.5-2.6 3.9-5.35 3.9a6 6 0 1 1 0-12c1.5 0 2.8.5 3.8 1.4l2.1-2.1A9 9 0 1 0 12 21c5.2 0 8.7-3.6 8.7-8.8 0-.4 0-.8-.1-1.1z"/></svg>
+          Google
+        </button>
+        <button type="button" class="btn-social" data-provider="GitHub">
+          <svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.700 0-1.300.5-2.300 1.200-3.100-.1-.3-.5-1.500.1-3.100 0 0 1-.3 3.200 1.200a11 11 0 0 1 5.800 0c2.200-1.500 3.200-1.200 3.200-1.200.6 1.600.2 2.800.1 3.100.8.800 1.200 1.800 1.200 3.100 0 4.400-2.700 5.400-5.300 5.700.4.400.8 1.100.8 2.200v3.200c0 .3.2.7.8.6A11.500 11.500 0 0 0 12 .5z"/></svg>
+          GitHub
+        </button>
+      </div>
+
+      <p class="hint">Don't have an account? <a href="#">Sign up</a></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  (function () {
+    var body = document.body;
+    var cord = document.getElementById('cord');
+    var cordLine = document.getElementById('cordLine');
+    var cordHandle = document.getElementById('cordHandle');
+    var card = document.getElementById('loginCard');
+    var form = document.getElementById('loginForm');
+    var toastEl = document.getElementById('toast');
+
+    var BASE_LINE = 100;      // resting length of the cord line (px)
+    var MAX_PULL = 42;        // max drag distance (px)
+    var TRIGGER = 16;         // pull needed to toggle (px)
+
+    var dragging = false, startY = 0, pull = 0, moved = false;
+
+    function setPull(p, animate) {
+      var t = animate ? 'transition: top .35s cubic-bezier(.3,1.8,.5,1), height .35s cubic-bezier(.3,1.8,.5,1);' : '';
+      cordLine.style.cssText = 'height:' + (BASE_LINE + p) + 'px;' + t;
+      cordHandle.style.cssText = 'top:' + (BASE_LINE + p) + 'px;' + t;
+    }
+
+    function setLamp(on) {
+      body.classList.toggle('lamp-off', !on);
+      cord.setAttribute('aria-pressed', String(on));
+      if (on) { card.removeAttribute('inert'); }
+      else {
+        card.setAttribute('inert', '');
+        if (document.activeElement && card.contains(document.activeElement)) document.activeElement.blur();
+      }
+    }
+    function toggle() { setLamp(body.classList.contains('lamp-off')); }
+
+    cord.addEventListener('pointerdown', function (e) {
+      dragging = true; moved = false; startY = e.clientY; pull = 0;
+      cord.setPointerCapture(e.pointerId);
+      setPull(0, false);
+    });
+    cord.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var dy = e.clientY - startY;
+      pull = Math.max(0, Math.min(MAX_PULL, dy));
+      if (pull > 3) moved = true;
+      setPull(pull, false);
+    });
+    function release() {
+      if (!dragging) return;
+      dragging = false;
+      if (pull >= TRIGGER || !moved) toggle();   // a simple tap also toggles
+      pull = 0;
+      setPull(0, true);
+    }
+    cord.addEventListener('pointerup', release);
+    cord.addEventListener('pointercancel', function () { dragging = false; pull = 0; setPull(0, true); });
+
+    // Keyboard: Enter / Space pulls the cord
+    cord.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setPull(MAX_PULL, false);
+        setTimeout(function () { toggle(); setPull(0, true); }, 90);
+      }
+    });
+
+    // Clicking the lamp head toggles too
+    document.getElementById('lampHead').addEventListener('click', toggle);
+
+    // ---------- Form ----------
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var u = document.getElementById('username');
+      var p = document.getElementById('password');
+      var uf = document.getElementById('userField');
+      var pf = document.getElementById('passField');
+      var ok = true;
+
+      uf.classList.toggle('error', !u.value.trim());
+      pf.classList.toggle('error', p.value.length < 1);
+      if (!u.value.trim() || !p.value) ok = false;
+      if (!ok) { toast('Please enter your username and password'); return; }
+
+      var btn = document.getElementById('signInBtn');
+      btn.disabled = true; btn.textContent = 'Signing in…';
+      // Demo only: replace with your real authentication request
+      setTimeout(function () {
+        btn.disabled = false; btn.textContent = 'Sign In';
+        toast('Welcome back, ' + u.value.trim() + '!');
+      }, 1200);
+    });
+
+    ['username', 'password'].forEach(function (id) {
+      document.getElementById(id).addEventListener('input', function () {
+        this.parentNode.classList.remove('error');
+      });
+    });
+
+    document.querySelectorAll('.btn-social').forEach(function (b) {
+      b.addEventListener('click', function () { toast('Continue with ' + b.dataset.provider + ' (demo)'); });
+    });
+  })();
+</script>
+</body>
+</html>
